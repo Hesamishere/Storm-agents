@@ -1,5 +1,5 @@
 export interface Env {
-  ASSETS: Fetcher;
+  ASSETS: { fetch(request: Request): Promise<Response> };
   FREEMODEL_BASE_URL: string;
   FREEMODEL_API_KEY: string;
   DEFAULT_MODEL: string;
