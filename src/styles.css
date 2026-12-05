@@ -60,3 +60,6 @@
 .copyMessage:hover{background:#202b42;color:#e3eaff}
 .copyMessage:active{transform:translateY(1px)}
 @media(max-width:760px){.copyMessage{min-height:32px;padding:6px 10px;font-size:11px}}
+
+.dashboardBack{display:flex;align-items:center;gap:6px;border:1px solid #303a54;border-radius:8px;padding:7px 10px;background:#141a29;color:#cbd5ee;font-size:10px;margin-right:12px}
+@media(max-width:760px){.dashboardBack{padding:7px 8px;font-size:9px;margin-right:0}header .crumb{display:none}}
