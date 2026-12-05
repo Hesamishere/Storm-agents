@@ -50,3 +50,8 @@
   .switch button{font-size:10px}
   .composer small{max-width:75%;line-height:1.4}
 }
+
+.sideClose{display:none}
+@media(max-width:760px){
+  .sideClose{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;margin:-15px 0 12px;border:1px solid #303a54;border-radius:9px;background:#141a29;color:#dce3f3;font-size:12px}
+}
