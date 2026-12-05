@@ -84,10 +84,10 @@ export default function App() {
           {mode === "solo" && <div className="modelPick"><label>MODEL</label><select value={model} onChange={e => setModel(e.target.value)}>{(models.length ? models : [{ id: selected?.model || "gpt-6-luna" }]).map(m => <option key={m.id} value={m.id}>{m.name || m.id}</option>)}</select></div>}
           <div className="ideas"><button onClick={() => setInput("Help me plan a new project from idea to launch.")}><Sparkles size={14}/> Plan a project</button><button onClick={() => setInput("Review this idea and identify its risks.")}><ShieldCheck size={14}/> Challenge an idea</button><button onClick={() => setInput("Help me design a web application architecture.")}><Code2 size={14}/> Design architecture</button></div>
         </div> : <div className="messages">{messages.map((m, i) => <div key={i} className={"msg " + m.role}>{m.role === "assistant" && <div className="msgIcon"><Bot size={15}/></div>}<div><small>{m.role === "assistant" ? m.name : "You"}</small><article>{m.content}</article>{m.role === "assistant" && <button className="copyMessage" onClick={() => void copyMessage(m.content, i)} aria-label="Copy agent message">{copiedMessage === i ? <><Check size={13}/> Copied</> : <><Copy size={13}/> Copy</>}</button>}</div></div>)}{busy && <div className="thinking"><span/> <span/> <span/> Storm is thinking…</div>}</div>}
-      </section>
-      <div className="composerWrap">{error && <div className="error">{error}</div>}{mode === "council" && <div className="hint"><Users size={13}/> Three agents respond independently, then the moderator synthesizes their views.</div>}
+      </section>}
+      {page === "chat" && <div className="composerWrap">{error && <div className="error">{error}</div>}{mode === "council" && <div className="hint"><Users size={13}/> Three agents respond independently, then the moderator synthesizes their views.</div>}
         <div className="composer"><textarea value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder={mode === "solo" ? "Message " + (selected?.name || "agent") + "…" : "Ask the council anything…"} rows={1}/><div><small>Enter to send · Shift + Enter for newline</small><button disabled={busy || !input.trim()} onClick={() => void send()}><Send size={15}/></button></div></div><footer>Storm Agents can make mistakes. Verify important information.</footer>
-      </div>
+      </div>}
     </main>
   </div>;
 }
