@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "storm-agents",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-05",
+  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application" },
+  "vars": {
+    "FREEMODEL_BASE_URL": "https://freemodel.in/v1",
+    "DEFAULT_MODEL": "gpt-6-luna",
+    "AGENTS": "[{\"id\":\"general\",\"name\":\"General Agent\",\"model\":\"gpt-6-luna\",\"system\":\"You are a helpful general-purpose assistant.\"},{\"id\":\"research\",\"name\":\"Research Agent\",\"model\":\"deepseek-v4.1-flash-1017\",\"system\":\"You are a careful research assistant. Separate facts from assumptions.\"},{\"id\":\"coding\",\"name\":\"Coding Agent\",\"model\":\"gpt-6-luna\",\"system\":\"You are a practical software engineering assistant.\"},{\"id\":\"creative\",\"name\":\"Creative Agent\",\"model\":\"claude-haiku-5.5\",\"system\":\"You are a creative brainstorming assistant.\"},{\"id\":\"critic\",\"name\":\"Critical Agent\",\"model\":\"grok-4.7\",\"system\":\"You are a constructive critic. Identify risks and gaps.\"}]"
+  }
+}
