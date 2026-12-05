@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Activity, ArrowLeft, Bot, Check, ChevronDown, Code2, Copy, Menu, MessageSquare, Plus, Send, Settings2, ShieldCheck, Sparkles, Users, X, Zap } from "lucide-react";
 type Agent = { id: string; name: string; model: string };
 type Message = { role: "user" | "assistant"; content: string; name?: string };
-type Model = { id: string; name?: string; context_length?: number };\ntype Usage = { prompt_tokens: number; completion_tokens: number; total_tokens: number };\ntype SavedChat = { id: string; title: string; messages: Message[]; agentId: string; mode: "solo" | "council"; updatedAt: number };
+type Model = { id: string; name?: string; context_length?: number };
+type Usage = { prompt_tokens: number; completion_tokens: number; total_tokens: number };
+type SavedChat = { id: string; title: string; messages: Message[]; agentId: string; mode: "solo" | "council"; updatedAt: number };
 const fallbackAgents: Agent[] = [
   { id: "general", name: "General Agent", model: "gpt-6-luna" },
   { id: "research", name: "Research Agent", model: "deepseek-v4.1-flash-1017" },
@@ -22,13 +24,21 @@ export default function App() {
   const [error, setError] = useState("");
   const [model, setModel] = useState("");
   const [mobile, setMobile] = useState(false);
-  const [copiedMessage, setCopiedMessage] = useState<number | null>(null);\n  const [usage, setUsage] = useState<Usage>({ prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 });\n  const [history, setHistory] = useState<SavedChat[]>([]);\n  const [chatId, setChatId] = useState("");\n  const [page, setPage] = useState<"chat" | "history" | "usage">("chat");
+  const [copiedMessage, setCopiedMessage] = useState<number | null>(null);
+  const [usage, setUsage] = useState<Usage>({ prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 });
+  const [history, setHistory] = useState<SavedChat[]>([]);
+  const [chatId, setChatId] = useState("");
+  const [page, setPage] = useState<"chat" | "history" | "usage">("chat");
   const selected = useMemo(() => agents.find(a => a.id === active) || agents[0], [agents, active]);
   useEffect(() => {
+    try { setHistory(JSON.parse(localStorage.getItem("storm-history") || "[]")); const saved = JSON.parse(localStorage.getItem("storm-usage") || "null"); if (saved) setUsage(saved); } catch {}
     fetch("/api/agents").then(r => r.json()).then(d => { if (Array.isArray(d.agents) && d.agents.length) setAgents(d.agents); }).catch(() => {});
     fetch("/api/models").then(r => r.json()).then(d => { if (Array.isArray(d.data)) setModels(d.data); }).catch(() => {});
   }, []);
-  useEffect(() => { setModel(selected?.model || ""); }, [selected?.id, selected?.model]);\n  useEffect(() => { try { localStorage.setItem("storm-history", JSON.stringify(history)); } catch {} }, [history]);\n  useEffect(() => { try { localStorage.setItem("storm-usage", JSON.stringify(usage)); } catch {} }, [usage]);\n  useEffect(() => { if (!chatId || !messages.length) return; const item: SavedChat = { id: chatId, title: (messages.find(m => m.role === "user")?.content || "New chat").slice(0, 60), messages, agentId: active, mode, updatedAt: Date.now() }; setHistory(old => [item, ...old.filter(x => x.id !== chatId)].slice(0, 100)); }, [messages, chatId, active, mode]);
+  useEffect(() => { setModel(selected?.model || ""); }, [selected?.id, selected?.model]);
+  useEffect(() => { try { localStorage.setItem("storm-history", JSON.stringify(history)); } catch {} }, [history]);
+  useEffect(() => { try { localStorage.setItem("storm-usage", JSON.stringify(usage)); } catch {} }, [usage]);
+  useEffect(() => { if (!chatId || !messages.length) return; const item: SavedChat = { id: chatId, title: (messages.find(m => m.role === "user")?.content || "New chat").slice(0, 60), messages, agentId: active, mode, updatedAt: Date.now() }; setHistory(old => [item, ...old.filter(x => x.id !== chatId)].slice(0, 100)); }, [messages, chatId, active, mode]);
   async function copyMessage(content: string, index: number) {
     try {
       await navigator.clipboard.writeText(content);
@@ -40,10 +50,12 @@ export default function App() {
   }
   async function send() {
     const text = input.trim(); if (!text || busy) return;
-    const id = chatId || (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : String(Date.now())); setChatId(id);\n    setInput(""); setError(""); setMessages(old => [...old, { role: "user", content: text }]); setBusy(true);
+    const id = chatId || (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : String(Date.now())); setChatId(id);
+    setInput(""); setError(""); setMessages(old => [...old, { role: "user", content: text }]); setBusy(true);
     try {
       const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode, agentId: active, model: mode === "solo" ? model : undefined, message: text, history: messages.slice(-12).map(m => ({ role: m.role, content: m.content })) }) });
-      const data = await res.json(); if (!res.ok) throw new Error(data.error || "Request failed");\n      if (data.usage) setUsage(old => ({ prompt_tokens: old.prompt_tokens + data.usage.prompt_tokens, completion_tokens: old.completion_tokens + data.usage.completion_tokens, total_tokens: old.total_tokens + data.usage.total_tokens }));
+      const data = await res.json(); if (!res.ok) throw new Error(data.error || "Request failed");
+      if (data.usage) setUsage(old => ({ prompt_tokens: old.prompt_tokens + data.usage.prompt_tokens, completion_tokens: old.completion_tokens + data.usage.completion_tokens, total_tokens: old.total_tokens + data.usage.total_tokens }));
       if (mode === "solo") setMessages(old => [...old, { role: "assistant", content: data.reply, name: selected?.name }]);
       else setMessages(old => [...old, ...(data.replies || []).map((r: any) => ({ role: "assistant" as const, content: r.content, name: r.agentName })), { role: "assistant", content: data.summary, name: "Storm Moderator" }]);
     } catch (e) { setError(e instanceof Error ? e.message : "Unknown error"); }
@@ -53,7 +65,9 @@ export default function App() {
     <aside className={mobile ? "sidebar open" : "sidebar"}>
       <div className="brand"><div className="brandIcon"><Zap size={20} fill="currentColor"/></div><div><b>STORM</b><small>AGENTS</small></div></div>
       <button className="newChat" onClick={() => { setMessages([]); setChatId(""); setError(""); setPage("chat"); setMobile(false); }}><Plus size={16}/> New conversation <kbd>⌘ K</kbd></button>
-      <div className="label">WORKSPACE</div>\n      <button className={page === "history" ? "nav active" : "nav"} onClick={() => { setPage("history"); setMobile(false); }}><MessageSquare size={16}/> History ({history.length})</button>\n      <button className={page === "usage" ? "nav active" : "nav"} onClick={() => { setPage("usage"); setMobile(false); }}><Activity size={16}/> Token usage</button>
+      <div className="label">WORKSPACE</div>
+      <button className={page === "history" ? "nav active" : "nav"} onClick={() => { setPage("history"); setMobile(false); }}><MessageSquare size={16}/> History ({history.length})</button>
+      <button className={page === "usage" ? "nav active" : "nav"} onClick={() => { setPage("usage"); setMobile(false); }}><Activity size={16}/> Token usage</button>
       <button className={mode === "solo" ? "nav active" : "nav"} onClick={() => { setMode("solo"); setMobile(false); }}><MessageSquare size={16}/> Solo Chat</button>
       <button className={mode === "council" ? "nav active" : "nav"} onClick={() => { setMode("council"); setMobile(false); }}><Users size={16}/> Agent Council <i>BETA</i></button>
       <div className="label agentLabel">YOUR AGENTS <Settings2 size={14}/></div>
