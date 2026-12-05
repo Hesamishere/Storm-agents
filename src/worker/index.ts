@@ -51,14 +51,14 @@ export default {
           const agent = list.find(a => a.id === body.agentId) || list[0];
           if (!agent) return json({ error: "No agents configured." }, 500);
           const result = await completion(env, body.model || agent.model || env.DEFAULT_MODEL, [{ role: "system", content: agent.system }, ...history, { role: "user", content: message }]);
-          return json({ reply: result.answer, agentName: agent.name, usage: result.usage });
+          return json({ reply: result.answer, agentName: agent.name, usage: result.usage, agentUsage: [{ id: agent.id, name: agent.name, usage: result.usage }] });
         }
         // FreeModel account concurrency is shared across all keys; keep council fan-out small.
         const selected: Agent[] = list.slice(0, 3);
         const replies = await Promise.all(selected.map(async a => { const result = await completion(env, a.model || env.DEFAULT_MODEL, [{ role: "system", content: a.system + " Give an independent perspective. Do not claim to have read other agents." }, { role: "user", content: message }]); return { agentId: a.id, agentName: a.name, content: result.answer, usage: result.usage }; }));
         const summary = await completion(env, env.DEFAULT_MODEL, [{ role: "system", content: "You moderate Storm Agents Council. Synthesize the agents' views, note agreement and disagreement, and give a practical conclusion without inventing facts." }, { role: "user", content: "User request:\n" + message + "\n\nAgent responses:\n" + replies.map(r => "## " + r.agentName + "\n" + r.content).join("\n\n") }]);
         const usage = [...replies.map(r => r.usage), summary.usage].reduce((sum, u) => ({ prompt_tokens: sum.prompt_tokens + u.prompt_tokens, completion_tokens: sum.completion_tokens + u.completion_tokens, total_tokens: sum.total_tokens + u.total_tokens }), { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 });
-        return json({ replies, summary: summary.answer, usage });
+        return json({ replies, summary: summary.answer, usage, agentUsage: [...replies.map(r => ({ id: r.agentId, name: r.agentName, usage: r.usage })), { id: "moderator", name: "Storm Moderator", usage: summary.usage }] });
       } catch (e) { return json({ error: e instanceof Error ? e.message : "AI request failed." }, 502); }
     }
     if (url.pathname.startsWith("/api/")) return json({ error: "Not found." }, 404);
