@@ -25,13 +25,12 @@ export default function App() {
   const [model, setModel] = useState("");
   const [mobile, setMobile] = useState(false);
   const [copiedMessage, setCopiedMessage] = useState<number | null>(null);
-  const [usage, setUsage] = useState<Usage>({ prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 });
-  const [history, setHistory] = useState<SavedChat[]>([]);
+  const [usage, setUsage] = useState<Usage>(() => { try { const v = JSON.parse(localStorage.getItem("storm-usage") || "{}"); return { prompt_tokens: v.prompt_tokens || 0, completion_tokens: v.completion_tokens || 0, total_tokens: v.total_tokens || 0 }; } catch { return { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }; } });
+  const [history, setHistory] = useState<SavedChat[]>(() => { try { return JSON.parse(localStorage.getItem("storm-history") || "[]"); } catch { return []; } });
   const [chatId, setChatId] = useState("");
   const [page, setPage] = useState<"chat" | "history" | "usage">("chat");
   const selected = useMemo(() => agents.find(a => a.id === active) || agents[0], [agents, active]);
   useEffect(() => {
-    try { setHistory(JSON.parse(localStorage.getItem("storm-history") || "[]")); const saved = JSON.parse(localStorage.getItem("storm-usage") || "null"); if (saved) setUsage(saved); } catch {}
     fetch("/api/agents").then(r => r.json()).then(d => { if (Array.isArray(d.agents) && d.agents.length) setAgents(d.agents); }).catch(() => {});
     fetch("/api/models").then(r => r.json()).then(d => { if (Array.isArray(d.data)) setModels(d.data); }).catch(() => {});
   }, []);
@@ -75,7 +74,7 @@ export default function App() {
       <div className="sideBottom"><div className="apiCard"><b><Activity size={14}/> FreeModel API</b><p>Connected through secure Worker secret.</p><span>Credentials stay server-side</span></div><div className="profile"><div>S</div><b>Storm Workspace</b><ChevronDown size={14}/></div></div>
     </aside>
     <main>
-      <header><button className="dashboardBack" onClick={() => { setMessages([]); setError(""); setMobile(false); }}><ArrowLeft size={15}/> Dashboard</button><button className="menu" aria-label="Open navigation" onClick={() => setMobile(!mobile)}>{mobile ? <X size={19}/> : <Menu size={19}/>}</button><button className="mobileBack" onClick={() => setMobile(false)}><ArrowLeft size={17}/> Back to chat</button><div className="crumb">Workspace <span>/</span> <b>{mode === "solo" ? selected?.name : "Agent Council"}</b></div><small><ShieldCheck size={13}/> Private workspace</small></header>
+      <header><button className="dashboardBack" onClick={() => { setMessages([]); setChatId(""); setError(""); setPage("chat"); setMobile(false); }}><ArrowLeft size={15}/> Dashboard</button><button className="menu" aria-label="Open navigation" onClick={() => setMobile(!mobile)}>{mobile ? <X size={19}/> : <Menu size={19}/>}</button><button className="mobileBack" onClick={() => setMobile(false)}><ArrowLeft size={17}/> Back to chat</button><div className="crumb">Workspace <span>/</span> <b>{mode === "solo" ? selected?.name : "Agent Council"}</b></div><small><ShieldCheck size={13}/> Private workspace</small></header>
       {page === "history" ? <section className="utilityPage"><h1>Conversation history</h1>{history.length ? history.map(c => <div className="historyRow" key={c.id}><button onClick={() => { setMessages(c.messages); setChatId(c.id); setActive(c.agentId); setMode(c.mode); setPage("chat"); }}>{c.title}<small>{new Date(c.updatedAt).toLocaleString()}</small></button><button onClick={() => setHistory(old => old.filter(x => x.id !== c.id))}>×</button></div>) : <p>No saved conversations yet.</p>}</section> : page === "usage" ? <section className="utilityPage"><h1>Token usage</h1><div className="tokenCards"><div>Total<strong>{usage.total_tokens.toLocaleString()}</strong></div><div>Input<strong>{usage.prompt_tokens.toLocaleString()}</strong></div><div>Output<strong>{usage.completion_tokens.toLocaleString()}</strong></div></div><p>Counts returned by FreeModel. Stored locally in this browser.</p><button onClick={() => setUsage({ prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 })}>Reset counters</button></section> : <section className="chat">
         {!messages.length ? <div className="welcome">
           <div className="orb"><Zap size={29} fill="currentColor"/></div><div className="eyebrow">MULTI-AGENT INTELLIGENCE</div>
