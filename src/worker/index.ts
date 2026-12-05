@@ -22,13 +22,14 @@ async function completion(env: Env, model: string, messages: Msg[]) {
   if (!res.ok) throw new Error(data?.error?.message || data?.message || `FreeModel returned HTTP ${res.status}`);
   const answer = data?.choices?.[0]?.message?.content;
   if (typeof answer !== "string") throw new Error("Unexpected response from FreeModel.");
-  return answer;
+  const usage = data?.usage || {};
+  return { answer, usage: { prompt_tokens: Number(usage.prompt_tokens || 0), completion_tokens: Number(usage.completion_tokens || 0), total_tokens: Number(usage.total_tokens || 0) } };
 }
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/api/health") return json({ ok: true, service: "Storm Agents", provider: "FreeModel", configured: Boolean(env.FREEMODEL_API_KEY) });
-    if (url.pathname === "/api/agents" && request.method === "GET") return json({ agents: agents(env).map(({ id, name, model }) => ({ id, name, model })) });
+    if (url.pathname === "/api/agents" && request.method === "GET") return json({ agents: agents(env).map(({ id, name, model }) => ({ id, name, model, category: ({ general: "General", research: "Research", coding: "Development", creative: "Creative", critic: "Review" } as Record<string, string>)[id] || "General" })) });
     if (url.pathname === "/api/models" && request.method === "GET") {
       try {
         const res = await upstream(env, "/models", { method: "GET" });
@@ -49,12 +50,12 @@ export default {
         if (body.mode !== "council") {
           const agent = list.find(a => a.id === body.agentId) || list[0];
           if (!agent) return json({ error: "No agents configured." }, 500);
-          const reply = await completion(env, body.model || agent.model || env.DEFAULT_MODEL, [{ role: "system", content: agent.system }, ...history, { role: "user", content: message }]);
-          return json({ reply, agentName: agent.name });
+          const result = await completion(env, body.model || agent.model || env.DEFAULT_MODEL, [{ role: "system", content: agent.system }, ...history, { role: "user", content: message }]);
+          return json({ reply: result.answer, agentName: agent.name, usage: result.usage });
         }
         // FreeModel account concurrency is shared across all keys; keep council fan-out small.
         const selected: Agent[] = list.slice(0, 3);
-        const replies = await Promise.all(selected.map(async a => ({ agentId: a.id, agentName: a.name, content: await completion(env, a.model || env.DEFAULT_MODEL, [{ role: "system", content: a.system + " Give an independent perspective. Do not claim to have read other agents." }, { role: "user", content: message }]) })));
+        const replies = await Promise.all(selected.map(async a => { const result = await completion(env, a.model || env.DEFAULT_MODEL, [{ role: "system", content: a.system + " Give an independent perspective. Do not claim to have read other agents." }, { role: "user", content: message }]); return { agentId: a.id, agentName: a.name, content: result.answer, usage: result.usage }; }));
         const summary = await completion(env, env.DEFAULT_MODEL, [{ role: "system", content: "You moderate Storm Agents Council. Synthesize the agents' views, note agreement and disagreement, and give a practical conclusion without inventing facts." }, { role: "user", content: "User request:\n" + message + "\n\nAgent responses:\n" + replies.map(r => "## " + r.agentName + "\n" + r.content).join("\n\n") }]);
         return json({ replies, summary });
       } catch (e) { return json({ error: e instanceof Error ? e.message : "AI request failed." }, 502); }
