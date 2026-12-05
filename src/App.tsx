@@ -61,7 +61,7 @@ export default function App() {
       <div className="sideBottom"><div className="apiCard"><b><Activity size={14}/> FreeModel API</b><p>Connected through secure Worker secret.</p><span>Credentials stay server-side</span></div><div className="profile"><div>S</div><b>Storm Workspace</b><ChevronDown size={14}/></div></div>
     </aside>
     <main>
-      <header><button className="menu" aria-label="Open navigation" onClick={() => setMobile(!mobile)}>{mobile ? <X size={19}/> : <Menu size={19}/>}</button><button className="mobileBack" onClick={() => setMobile(false)}><ArrowLeft size={17}/> Back to chat</button><div className="crumb">Workspace <span>/</span> <b>{mode === "solo" ? selected?.name : "Agent Council"}</b></div><small><ShieldCheck size={13}/> Private workspace</small></header>
+      <header><button className="dashboardBack" onClick={() => { setMessages([]); setError(""); setMobile(false); }}><ArrowLeft size={15}/> Dashboard</button><button className="menu" aria-label="Open navigation" onClick={() => setMobile(!mobile)}>{mobile ? <X size={19}/> : <Menu size={19}/>}</button><button className="mobileBack" onClick={() => setMobile(false)}><ArrowLeft size={17}/> Back to chat</button><div className="crumb">Workspace <span>/</span> <b>{mode === "solo" ? selected?.name : "Agent Council"}</b></div><small><ShieldCheck size={13}/> Private workspace</small></header>
       <section className="chat">
         {!messages.length ? <div className="welcome">
           <div className="orb"><Zap size={29} fill="currentColor"/></div><div className="eyebrow">MULTI-AGENT INTELLIGENCE</div>
