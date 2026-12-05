@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, ArrowLeft, Bot, Check, ChevronDown, Code2, Copy, Menu, MessageSquare, Plus, Send, Settings2, ShieldCheck, Sparkles, Users, X, Zap } from "lucide-react";
 type Agent = { id: string; name: string; model: string };
 type Message = { role: "user" | "assistant"; content: string; name?: string };
 type Model = { id: string; name?: string; context_length?: number };
 type Usage = { prompt_tokens: number; completion_tokens: number; total_tokens: number };
+type AgentUsage = Usage & { name: string };
 type SavedChat = { id: string; title: string; messages: Message[]; agentId: string; mode: "solo" | "council"; updatedAt: number };
 const fallbackAgents: Agent[] = [
   { id: "general", name: "General Agent", model: "gpt-6-luna" },
@@ -29,6 +30,8 @@ export default function App() {
   const [history, setHistory] = useState<SavedChat[]>(() => { try { return JSON.parse(localStorage.getItem("storm-history") || "[]"); } catch { return []; } });
   const [chatId, setChatId] = useState("");
   const [page, setPage] = useState<"chat" | "history" | "usage">("chat");
+  const [agentUsage, setAgentUsage] = useState<Record<string, AgentUsage>>(() => { try { return JSON.parse(localStorage.getItem("storm-agent-usage") || "{}"); } catch { return {}; } });
+  const messagesEndRef = useRef<HTMLDivElement>(null);
   const selected = useMemo(() => agents.find(a => a.id === active) || agents[0], [agents, active]);
   useEffect(() => {
     fetch("/api/agents").then(r => r.json()).then(d => { if (Array.isArray(d.agents) && d.agents.length) setAgents(d.agents); }).catch(() => {});
@@ -36,7 +39,8 @@ export default function App() {
   }, []);
   useEffect(() => { setModel(selected?.model || ""); }, [selected?.id, selected?.model]);
   useEffect(() => { try { localStorage.setItem("storm-history", JSON.stringify(history)); } catch {} }, [history]);
-  useEffect(() => { try { localStorage.setItem("storm-usage", JSON.stringify(usage)); } catch {} }, [usage]);
+  useEffect(() => { try { localStorage.setItem("storm-usage", JSON.stringify(usage)); localStorage.setItem("storm-agent-usage", JSON.stringify(agentUsage)); } catch {} }, [usage, agentUsage]);
+  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages, busy]);
   useEffect(() => { if (!chatId || !messages.length) return; const item: SavedChat = { id: chatId, title: (messages.find(m => m.role === "user")?.content || "New chat").slice(0, 60), messages, agentId: active, mode, updatedAt: Date.now() }; setHistory(old => [item, ...old.filter(x => x.id !== chatId)].slice(0, 100)); }, [messages, chatId, active, mode]);
   async function copyMessage(content: string, index: number) {
     try {
@@ -55,6 +59,8 @@ export default function App() {
       const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode, agentId: active, model: mode === "solo" ? model : undefined, message: text, history: messages.slice(-12).map(m => ({ role: m.role, content: m.content })) }) });
       const data = await res.json(); if (!res.ok) throw new Error(data.error || "Request failed");
       if (data.usage) setUsage(old => ({ prompt_tokens: old.prompt_tokens + data.usage.prompt_tokens, completion_tokens: old.completion_tokens + data.usage.completion_tokens, total_tokens: old.total_tokens + data.usage.total_tokens }));
+      const usageRows = data.agentUsage || [{ id: active, name: selected?.name || active, usage: data.usage }];
+      setAgentUsage(old => { const next = { ...old }; for (const row of usageRows) { const u = row.usage || {}; const prev = next[row.id] || { name: row.name || row.id, prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }; next[row.id] = { name: row.name || prev.name, prompt_tokens: prev.prompt_tokens + (u.prompt_tokens || 0), completion_tokens: prev.completion_tokens + (u.completion_tokens || 0), total_tokens: prev.total_tokens + (u.total_tokens || 0) }; } return next; });
       if (mode === "solo") setMessages(old => [...old, { role: "assistant", content: data.reply, name: selected?.name }]);
       else setMessages(old => [...old, ...(data.replies || []).map((r: any) => ({ role: "assistant" as const, content: r.content, name: r.agentName })), { role: "assistant", content: data.summary, name: "Storm Moderator" }]);
     } catch (e) { setError(e instanceof Error ? e.message : "Unknown error"); }
@@ -62,7 +68,7 @@ export default function App() {
   }
   return <div className="shell">
     <aside className={mobile ? "sidebar open" : "sidebar"}>
-      <div className="brand"><div className="brandIcon"><Zap size={20} fill="currentColor"/></div><div><b>STORM</b><small>AGENTS</small></div></div>
+      <div className="sidebarTop"><div className="brand"><div className="brandIcon"><Zap size={20} fill="currentColor"/></div><div><b>STORM</b><small>AGENTS</small></div></div><button className="sideClose" onClick={() => setMobile(false)} aria-label="Close menu"><X size={20}/></button></div>
       <button className="newChat" onClick={() => { setMessages([]); setChatId(""); setError(""); setPage("chat"); setMobile(false); }}><Plus size={16}/> New conversation <kbd>⌘ K</kbd></button>
       <div className="label">WORKSPACE</div>
       <button className={page === "history" ? "nav active" : "nav"} onClick={() => { setPage("history"); setMobile(false); }}><MessageSquare size={16}/> History ({history.length})</button>
@@ -75,7 +81,7 @@ export default function App() {
     </aside>
     <main>
       <header><button className="dashboardBack" onClick={() => { setMessages([]); setChatId(""); setError(""); setPage("chat"); setMobile(false); }}><ArrowLeft size={15}/> Dashboard</button><button className="menu" aria-label="Open navigation" onClick={() => setMobile(!mobile)}>{mobile ? <X size={19}/> : <Menu size={19}/>}</button><button className="mobileBack" onClick={() => setMobile(false)}><ArrowLeft size={17}/> Back to chat</button><div className="crumb">Workspace <span>/</span> <b>{mode === "solo" ? selected?.name : "Agent Council"}</b></div><small><ShieldCheck size={13}/> Private workspace</small></header>
-      {page === "history" ? <section className="utilityPage"><h1>Conversation history</h1>{history.length ? history.map(c => <div className="historyRow" key={c.id}><button onClick={() => { setMessages(c.messages); setChatId(c.id); setActive(c.agentId); setMode(c.mode); setPage("chat"); }}>{c.title}<small>{new Date(c.updatedAt).toLocaleString()}</small></button><button onClick={() => setHistory(old => old.filter(x => x.id !== c.id))}>×</button></div>) : <p>No saved conversations yet.</p>}</section> : page === "usage" ? <section className="utilityPage"><h1>Token usage</h1><div className="tokenCards"><div>Total<strong>{usage.total_tokens.toLocaleString()}</strong></div><div>Input<strong>{usage.prompt_tokens.toLocaleString()}</strong></div><div>Output<strong>{usage.completion_tokens.toLocaleString()}</strong></div></div><p>Counts returned by FreeModel. Stored locally in this browser.</p><button onClick={() => setUsage({ prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 })}>Reset counters</button></section> : <section className="chat">
+      {page === "history" ? <section className="utilityPage"><h1>Conversation history</h1>{history.length ? history.map(c => <div className="historyRow" key={c.id}><button onClick={() => { setMessages(c.messages); setChatId(c.id); setActive(c.agentId); setMode(c.mode); setPage("chat"); }}>{c.title}<small>{new Date(c.updatedAt).toLocaleString()}</small></button><button onClick={() => setHistory(old => old.filter(x => x.id !== c.id))}>×</button></div>) : <p>No saved conversations yet.</p>}</section> : page === "usage" ? <section className="utilityPage"><div className="usageTitle"><div><div className="eyebrow">WORKSPACE ANALYTICS</div><h1>Token usage</h1><p>Actual token counts reported by FreeModel</p></div><button onClick={() => { setUsage({ prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }); setAgentUsage({}); }}>Reset</button></div><div className="tokenCards"><div>Total<strong>{usage.total_tokens.toLocaleString()}</strong></div><div>Input<strong>{usage.prompt_tokens.toLocaleString()}</strong></div><div>Output<strong>{usage.completion_tokens.toLocaleString()}</strong></div></div><div className="usageBreakdown"><h2>Usage by agent</h2>{Object.entries(agentUsage).length ? Object.entries(agentUsage).sort((a,b) => b[1].total_tokens-a[1].total_tokens).map(([id,u]) => <div className="agentUsageRow" key={id}><div className="agentUsageMeta"><b>{u.name}</b><span>{u.total_tokens.toLocaleString()} tokens · in {u.prompt_tokens.toLocaleString()} / out {u.completion_tokens.toLocaleString()}</span></div><div className="usageBar"><span style={{width: (usage.total_tokens ? Math.max(2,u.total_tokens / usage.total_tokens * 100) : 0) + "%"}}/></div></div>) : <p>No per-agent usage recorded yet.</p>}</div><p className="usageFootnote">Usage is stored on this browser. Council includes agent and moderator calls when FreeModel reports their usage.</p></section> : <section className="chat">
         {!messages.length ? <div className="welcome">
           <div className="orb"><Zap size={29} fill="currentColor"/></div><div className="eyebrow">MULTI-AGENT INTELLIGENCE</div>
           <h1>Make ideas<br/><em>move faster.</em></h1>
@@ -83,7 +89,7 @@ export default function App() {
           <div className="switch"><button className={mode === "solo" ? "chosen" : ""} onClick={() => setMode("solo")}><Bot size={15}/> Solo Chat</button><button className={mode === "council" ? "chosen" : ""} onClick={() => setMode("council")}><Users size={15}/> Agent Council</button></div>
           {mode === "solo" && <div className="modelPick"><label>MODEL</label><select value={model} onChange={e => setModel(e.target.value)}>{(models.length ? models : [{ id: selected?.model || "gpt-6-luna" }]).map(m => <option key={m.id} value={m.id}>{m.name || m.id}</option>)}</select></div>}
           <div className="ideas"><button onClick={() => setInput("Help me plan a new project from idea to launch.")}><Sparkles size={14}/> Plan a project</button><button onClick={() => setInput("Review this idea and identify its risks.")}><ShieldCheck size={14}/> Challenge an idea</button><button onClick={() => setInput("Help me design a web application architecture.")}><Code2 size={14}/> Design architecture</button></div>
-        </div> : <div className="messages">{messages.map((m, i) => <div key={i} className={"msg " + m.role}>{m.role === "assistant" && <div className="msgIcon"><Bot size={15}/></div>}<div><small>{m.role === "assistant" ? m.name : "You"}</small><article>{m.content}</article>{m.role === "assistant" && <button className="copyMessage" onClick={() => void copyMessage(m.content, i)} aria-label="Copy agent message">{copiedMessage === i ? <><Check size={13}/> Copied</> : <><Copy size={13}/> Copy</>}</button>}</div></div>)}{busy && <div className="thinking"><span/> <span/> <span/> Storm is thinking…</div>}</div>}
+        </div> : <div className="messages">{messages.map((m, i) => <div key={i} className={"msg " + m.role}>{m.role === "assistant" && <div className="msgIcon"><Bot size={15}/></div>}<div><small>{m.role === "assistant" ? m.name : "You"}</small><article>{m.content}</article>{m.role === "assistant" && <button className="copyMessage" onClick={() => void copyMessage(m.content, i)} aria-label="Copy agent message">{copiedMessage === i ? <><Check size={13}/> Copied</> : <><Copy size={13}/> Copy</>}</button>}</div></div>)}{busy && <div className="thinking"><span/> <span/> <span/> Storm is thinking…</div>}<div ref={messagesEndRef}/></div>}
       </section>}
       {page === "chat" && <div className="composerWrap">{error && <div className="error">{error}</div>}{mode === "council" && <div className="hint"><Users size={13}/> Three agents respond independently, then the moderator synthesizes their views.</div>}
         <div className="composer"><textarea value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder={mode === "solo" ? "Message " + (selected?.name || "agent") + "…" : "Ask the council anything…"} rows={1}/><div><small>Enter to send · Shift + Enter for newline</small><button disabled={busy || !input.trim()} onClick={() => void send()}><Send size={15}/></button></div></div><footer>Storm Agents can make mistakes. Verify important information.</footer>
