@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, Bot, ChevronDown, Code2, Menu, MessageSquare, Plus, Send, Settings2, ShieldCheck, Sparkles, Users, Zap } from "lucide-react";
+import { Activity, ArrowLeft, Bot, ChevronDown, Code2, Menu, MessageSquare, Plus, Send, Settings2, ShieldCheck, Sparkles, Users, X, Zap } from "lucide-react";
 type Agent = { id: string; name: string; model: string };
 type Message = { role: "user" | "assistant"; content: string; name?: string };
 type Model = { id: string; name?: string; context_length?: number };
@@ -42,16 +42,16 @@ export default function App() {
   return <div className="shell">
     <aside className={mobile ? "sidebar open" : "sidebar"}>
       <div className="brand"><div className="brandIcon"><Zap size={20} fill="currentColor"/></div><div><b>STORM</b><small>AGENTS</small></div></div>
-      <button className="newChat" onClick={() => { setMessages([]); setError(""); }}><Plus size={16}/> New conversation <kbd>⌘ K</kbd></button>
+      <button className="newChat" onClick={() => { setMessages([]); setError(""); setMobile(false); }}><Plus size={16}/> New conversation <kbd>⌘ K</kbd></button>
       <div className="label">WORKSPACE</div>
-      <button className={mode === "solo" ? "nav active" : "nav"} onClick={() => setMode("solo")}><MessageSquare size={16}/> Solo Chat</button>
-      <button className={mode === "council" ? "nav active" : "nav"} onClick={() => setMode("council")}><Users size={16}/> Agent Council <i>BETA</i></button>
+      <button className={mode === "solo" ? "nav active" : "nav"} onClick={() => { setMode("solo"); setMobile(false); }}><MessageSquare size={16}/> Solo Chat</button>
+      <button className={mode === "council" ? "nav active" : "nav"} onClick={() => { setMode("council"); setMobile(false); }}><Users size={16}/> Agent Council <i>BETA</i></button>
       <div className="label agentLabel">YOUR AGENTS <Settings2 size={14}/></div>
-      {agents.map((a, i) => { const Icon = glyphs[i % glyphs.length]; return <button key={a.id} className={active === a.id ? "agent activeAgent" : "agent"} onClick={() => { setActive(a.id); setMode("solo"); }}><span className={"agentGlyph g" + i}><Icon size={15}/></span>{a.name}<span className="dot"/></button>; })}
+      {agents.map((a, i) => { const Icon = glyphs[i % glyphs.length]; return <button key={a.id} className={active === a.id ? "agent activeAgent" : "agent"} onClick={() => { setActive(a.id); setMode("solo"); setMobile(false); }}><span className={"agentGlyph g" + i}><Icon size={15}/></span>{a.name}<span className="dot"/></button>; })}
       <div className="sideBottom"><div className="apiCard"><b><Activity size={14}/> FreeModel API</b><p>Connected through secure Worker secret.</p><span>Credentials stay server-side</span></div><div className="profile"><div>S</div><b>Storm Workspace</b><ChevronDown size={14}/></div></div>
     </aside>
     <main>
-      <header><button className="menu" onClick={() => setMobile(!mobile)}><Menu size={18}/></button><div>Workspace <span>/</span> <b>{mode === "solo" ? selected?.name : "Agent Council"}</b></div><small><ShieldCheck size={13}/> Private workspace</small></header>
+      <header><button className="menu" aria-label="Open navigation" onClick={() => setMobile(!mobile)}>{mobile ? <X size={19}/> : <Menu size={19}/>}</button><button className="mobileBack" onClick={() => setMobile(false)}><ArrowLeft size={17}/> Back to chat</button><div className="crumb">Workspace <span>/</span> <b>{mode === "solo" ? selected?.name : "Agent Council"}</b></div><small><ShieldCheck size={13}/> Private workspace</small></header>
       <section className="chat">
         {!messages.length ? <div className="welcome">
           <div className="orb"><Zap size={29} fill="currentColor"/></div><div className="eyebrow">MULTI-AGENT INTELLIGENCE</div>
