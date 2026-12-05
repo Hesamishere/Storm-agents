@@ -21,14 +21,24 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [model, setModel] = useState("");
-  const [mobile, setMobile] = useState(false);\n  const [copiedMessage, setCopiedMessage] = useState<number | null>(null);
+  const [mobile, setMobile] = useState(false);
+  const [copiedMessage, setCopiedMessage] = useState<number | null>(null);
   const selected = useMemo(() => agents.find(a => a.id === active) || agents[0], [agents, active]);
   useEffect(() => {
     fetch("/api/agents").then(r => r.json()).then(d => { if (Array.isArray(d.agents) && d.agents.length) setAgents(d.agents); }).catch(() => {});
     fetch("/api/models").then(r => r.json()).then(d => { if (Array.isArray(d.data)) setModels(d.data); }).catch(() => {});
   }, []);
   useEffect(() => { setModel(selected?.model || ""); }, [selected?.id, selected?.model]);
-  async function copyMessage(content: string, index: number) {\n    try {\n      await navigator.clipboard.writeText(content);\n      setCopiedMessage(index);\n      window.setTimeout(() => setCopiedMessage(current => current === index ? null : current), 1800);\n    } catch {\n      setError("Copy failed. Please allow clipboard access in your browser.");\n    }\n  }\n  async function send() {
+  async function copyMessage(content: string, index: number) {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedMessage(index);
+      window.setTimeout(() => setCopiedMessage(current => current === index ? null : current), 1800);
+    } catch {
+      setError("Copy failed. Please allow clipboard access in your browser.");
+    }
+  }
+  async function send() {
     const text = input.trim(); if (!text || busy) return;
     setInput(""); setError(""); setMessages(old => [...old, { role: "user", content: text }]); setBusy(true);
     try {
