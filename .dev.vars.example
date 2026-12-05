@@ -1,0 +1,2 @@
+# Copy to .dev.vars locally. Never commit your real key.
+FREEMODEL_API_KEY=replace_with_your_private_key
