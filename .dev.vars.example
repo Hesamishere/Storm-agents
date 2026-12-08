@@ -1,2 +1,4 @@
-# Copy to .dev.vars locally. Never commit your real key.
+# Copy to .dev.vars locally. Never commit real credentials.
 FREEMODEL_API_KEY=replace_with_your_private_key
+TELEGRAM_BOT_TOKEN=replace_with_botfather_token
+TELEGRAM_WEBHOOK_SECRET=use_a_random_secret_at_least_32_chars
