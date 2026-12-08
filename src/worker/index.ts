@@ -112,7 +112,7 @@ async function handleTelegram(request: Request, env: Env): Promise<Response> {
       const agent = list.find(a => a.id === id);
       if (agent) {
         await saveTelegramSession(env, chatId, agent.id, "solo", session.history);
-        await telegramSend(env, chatId, `اکنون با **${agent.name}** صحبت می‌کنی. پیام بعدی‌ات را بفرست.`, telegramKeyboard(list));
+        await telegramSend(env, chatId, `اکنون با ${agent.name} صحبت می‌کنی. پیام بعدی‌ات را بفرست.`, telegramKeyboard(list));
       }
     } else if (data === "mode:council" || data === "mode:solo") {
       const mode = data === "mode:council" ? "council" : "solo";
