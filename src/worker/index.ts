@@ -50,7 +50,7 @@ async function telegramApi(env: Env, method: string, payload: Record<string, unk
   return data.result;
 }
 async function telegramSend(env: Env, chatId: string, text: string, replyMarkup?: unknown) {
-  const chunks = text.match(/[\\s\\S]{1,3900}/g) || [" "];
+  const chunks = text.match(/[\s\S]{1,3900}/g) || [" "];
   for (let i = 0; i < chunks.length; i++) {
     await telegramApi(env, "sendMessage", {
       chat_id: chatId,
@@ -127,7 +127,7 @@ async function handleTelegram(request: Request, env: Env): Promise<Response> {
 
   const text = typeof message?.text === "string" ? message.text.trim() : "";
   if (!text) return json({ ok: true });
-  const command = text.split(/\\s+/)[0].split("@")[0].toLowerCase();
+  const command = text.split(/\s+/)[0].split("@")[0].toLowerCase();
   const session = await loadTelegramSession(env, chatId);
   if (command === "/start" || command === "/help") {
     const current = list.find(a => a.id === session.agentId) || list[0];
