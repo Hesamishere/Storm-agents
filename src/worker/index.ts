@@ -102,8 +102,8 @@ async function handleTelegram(request: Request, env: Env): Promise<Response> {
   const userId = String(callback?.from?.id || message?.from?.id || chat.id);
   const allowedIds = (env.TELEGRAM_ALLOWED_USER_IDS || "").split(",").map(id => id.trim()).filter(Boolean);
   if (!allowedIds.includes(userId)) {
-    if (!allowedIds.length && message?.text?.trim().split(/\\s+/)[0].split("@")[0] === "/id") {
-      await telegramSend(env, chatId, "Telegram user ID: " + userId + "\\nاین عدد را در Cloudflare به‌عنوان TELEGRAM_ALLOWED_USER_IDS ثبت کن.");
+    if (!allowedIds.length && message?.text?.trim().split(/\s+/)[0].split("@")[0] === "/id") {
+      await telegramSend(env, chatId, "Telegram user ID: " + userId + "\nاین عدد را در Cloudflare به‌عنوان TELEGRAM_ALLOWED_USER_IDS ثبت کن.");
     } else if (callback) {
       await telegramApi(env, "answerCallbackQuery", { callback_query_id: callback.id, text: allowedIds.length ? "این ربات برای حساب شما فعال نیست." : "ابتدا دستور /id را بفرست و دسترسی را تنظیم کن.", show_alert: true });
     } else if (message?.text) {
