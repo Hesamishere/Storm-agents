@@ -15,6 +15,7 @@ export interface Env {
   DB?: D1Binding;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
+  TELEGRAM_ALLOWED_USER_IDS?: string;
 }
 type Agent = { id: string; name: string; model: string; system: string };
 type Msg = { role: "system" | "user" | "assistant"; content: string };
@@ -98,6 +99,18 @@ async function handleTelegram(request: Request, env: Env): Promise<Response> {
   const chat = callback?.message?.chat || message?.chat;
   if (!chat?.id) return json({ ok: true });
   const chatId = String(chat.id);
+  const userId = String(callback?.from?.id || message?.from?.id || chat.id);
+  const allowedIds = (env.TELEGRAM_ALLOWED_USER_IDS || "").split(",").map(id => id.trim()).filter(Boolean);
+  if (!allowedIds.includes(userId)) {
+    if (!allowedIds.length && message?.text?.trim().split(/\\s+/)[0].split("@")[0] === "/id") {
+      await telegramSend(env, chatId, "Telegram user ID: " + userId + "\\nاین عدد را در Cloudflare به‌عنوان TELEGRAM_ALLOWED_USER_IDS ثبت کن.");
+    } else if (callback) {
+      await telegramApi(env, "answerCallbackQuery", { callback_query_id: callback.id, text: allowedIds.length ? "این ربات برای حساب شما فعال نیست." : "ابتدا دستور /id را بفرست و دسترسی را تنظیم کن.", show_alert: true });
+    } else if (message?.text) {
+      await telegramSend(env, chatId, allowedIds.length ? "⛔ دسترسی به این ربات برای حساب شما فعال نیست." : "برای فعال‌سازی دسترسی، ابتدا /id را بفرست.");
+    }
+    return json({ ok: true });
+  }
   if (chat.type !== "private") {
     if (message?.text) await telegramSend(env, chatId, "برای حفظ حریم خصوصی، Storm Agents فعلاً فقط در گفت‌وگوی خصوصی با ربات کار می‌کند.");
     return json({ ok: true });
