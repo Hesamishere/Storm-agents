@@ -27,6 +27,7 @@ export default function App() {
   const [effort, setEffort] = useState<"low" | "medium" | "high">("medium");
   const [mobile, setMobile] = useState(false);
   const [copiedMessage, setCopiedMessage] = useState<number | null>(null);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [usage, setUsage] = useState<Usage>(() => { try { const v = JSON.parse(localStorage.getItem("storm-usage") || "{}"); return { prompt_tokens: v.prompt_tokens || 0, completion_tokens: v.completion_tokens || 0, total_tokens: v.total_tokens || 0 }; } catch { return { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }; } });
   const [history, setHistory] = useState<SavedChat[]>(() => { try { return JSON.parse(localStorage.getItem("storm-history") || "[]"); } catch { return []; } });
   const [chatId, setChatId] = useState("");
@@ -49,6 +50,15 @@ export default function App() {
       window.setTimeout(() => setCopiedMessage(current => current === index ? null : current), 1800);
     } catch {
       setError("Copy failed. Please allow clipboard access in your browser.");
+    }
+  }
+  async function copyCode(code: string, key: string) {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(key);
+      window.setTimeout(() => setCopiedCode(current => current === key ? null : current), 1800);
+    } catch {
+      setError("Code copy failed. Please allow clipboard access in your browser.");
     }
   }
   function downloadHtml(content: string, index: number) {
@@ -98,7 +108,15 @@ export default function App() {
           <div className="switch"><button className={mode === "solo" ? "chosen" : ""} onClick={() => setMode("solo")}><Bot size={15}/> Solo Chat</button><button className={mode === "council" ? "chosen" : ""} onClick={() => setMode("council")}><Users size={15}/> Agent Council</button></div>
           {mode === "solo" && <div className="modelPick"><label>MODEL</label><select value={model} onChange={e => setModel(e.target.value)}>{(models.length ? models : [{ id: selected?.model || "gpt-6-luna" }]).map(m => <option key={m.id} value={m.id}>{m.name || m.id}</option>)}</select></div>}
           <div className="ideas"><button onClick={() => setInput("Help me plan a new project from idea to launch.")}><Sparkles size={14}/> Plan a project</button><button onClick={() => setInput("Review this idea and identify its risks.")}><ShieldCheck size={14}/> Challenge an idea</button><button onClick={() => setInput("Help me design a web application architecture.")}><Code2 size={14}/> Design architecture</button></div>
-        </div> : <div className="messages">{messages.map((m, i) => <div key={i} className={"msg " + m.role}>{m.role === "assistant" && <div className="msgIcon"><Bot size={15}/></div>}<div><small>{m.role === "assistant" ? m.name : "You"}</small><article>{m.content}</article>{m.role === "assistant" && <button className="copyMessage" onClick={() => void copyMessage(m.content, i)} aria-label="Copy agent message">{copiedMessage === i ? <><Check size={13}/> Copied</> : <><Copy size={13}/> Copy</>}</button>}{m.role === "assistant" && isHtmlDocument(m.content) && <button className="copyMessage" onClick={() => downloadHtml(m.content, i)}><FileDown size={13}/> Download HTML</button>}</div></div>)}{busy && <div className="thinking"><span/> <span/> <span/> Storm is thinking…</div>}<div ref={messagesEndRef}/></div>}
+        </div> : <div className="messages">{messages.map((m, i) => <div key={i} className={"msg " + m.role}>{m.role === "assistant" && <div className="msgIcon"><Bot size={15}/></div>}<div><small>{m.role === "assistant" ? m.name : "You"}</small><article>{m.content.split(/```([\\s\\S]*?)```/g).map((part, partIndex) => {
+              if (partIndex % 2 === 0) return part ? <span key={partIndex} className="messageText">{part}</span> : null;
+              const lines = part.replace(/^\\n/, "").replace(/\\n$/, "").split("\\n");
+              const first = lines[0] || "";
+              const hasLanguage = /^[a-zA-Z0-9_+#.-]{1,24}$/.test(first.trim());
+              const code = (hasLanguage ? lines.slice(1) : lines).join("\\n");
+              const key = i + ":" + partIndex;
+              return <div className="codeBlock" key={partIndex}><div className="codeBlockTop"><small>{hasLanguage ? first.trim() : "CODE"}</small><button className="codeCopy" onClick={() => void copyCode(code, key)}>{copiedCode === key ? <><Check size={12}/> Copied</> : <><Copy size={12}/> Copy code</>}</button></div><pre><code>{code}</code></pre></div>;
+            })}</article>{m.role === "assistant" && <button className="copyMessage" onClick={() => void copyMessage(m.content, i)} aria-label="Copy agent message">{copiedMessage === i ? <><Check size={13}/> Copied</> : <><Copy size={13}/> Copy</>}</button>}{m.role === "assistant" && isHtmlDocument(m.content) && <button className="copyMessage" onClick={() => downloadHtml(m.content, i)}><FileDown size={13}/> Download HTML</button>}</div></div>)}{busy && <div className="thinking"><span/> <span/> <span/> Storm is thinking…</div>}<div ref={messagesEndRef}/></div>}
       </section>}
       {page === "chat" && <div className="composerWrap">{error && <div className="error">{error}</div>}{mode === "council" && <div className="hint"><Users size={13}/> Three agents respond independently, then the moderator synthesizes their views.</div>}
         <div className="composer"><textarea value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder={mode === "solo" ? "Message " + (selected?.name || "agent") + "…" : "Ask the council anything…"} rows={1}/><div className="composerBottom"><small>Enter to send · Shift + Enter for newline</small><div className="composerControls"><label className="controlSelect modelSelect" title="Choose AI model"><Bot size={13}/><select aria-label="Choose AI model" value={model} onChange={e => setModel(e.target.value)} disabled={busy || mode === "council"}>{(models.length ? models : [{ id: model || "deepseek-v4.1-flash-1017" }]).map(m => <option key={m.id} value={m.id}>{m.name || m.id}</option>)}</select><ChevronDown size={12}/></label><label className="controlSelect effortSelect" title="Reasoning effort"><Zap size={13}/><select aria-label="Reasoning effort" value={effort} onChange={e => setEffort(e.target.value as "low" | "medium" | "high")} disabled={busy}><option value="low">Fast</option><option value="medium">Balanced</option><option value="high">Deep</option></select><ChevronDown size={12}/></label><button className="sendButton" aria-label="Send message" disabled={busy || !input.trim()} onClick={() => void send()}><Send size={15}/></button></div></div></div><footer>Storm Agents can make mistakes. Verify important information.</footer>
