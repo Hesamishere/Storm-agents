@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Activity, ArrowLeft, Bot, Check, ChevronDown, Code2, Copy, Menu, MessageSquare, Plus, Send, ShieldCheck, Sparkles, Users, X, Zap } from "lucide-react";
+import { Activity, ArrowLeft, Bot, Check, ChevronDown, Code2, Copy, FileDown, Menu, MessageSquare, Plus, Send, ShieldCheck, Sparkles, Users, X, Zap } from "lucide-react";
 type Agent = { id: string; name: string; model: string };
 type Message = { role: "user" | "assistant"; content: string; name?: string };
 type Model = { id: string; name?: string; context_length?: number };
 type Usage = { prompt_tokens: number; completion_tokens: number; total_tokens: number };
 type AgentUsage = Usage & { name: string };
 type SavedChat = { id: string; title: string; messages: Message[]; agentId: string; mode: "solo" | "council"; updatedAt: number };
+function isHtmlDocument(value: string) { return /^\s*(?:<!doctype\s+html|<html[\s>])/i.test(value); }
 const fallbackAgents: Agent[] = [
   { id: "general", name: "General Agent", model: "deepseek-v4.1-flash-1017" },
   { id: "research", name: "Research Agent", model: "deepseek-v4.1-flash-1017" },
@@ -50,6 +51,17 @@ export default function App() {
       setError("Copy failed. Please allow clipboard access in your browser.");
     }
   }
+  function downloadHtml(content: string, index: number) {
+    const blob = new Blob([content], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `storm-agent-${index + 1}.html`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
   async function send() {
     const text = input.trim(); if (!text || busy) return;
     const id = chatId || (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : String(Date.now())); setChatId(id);
@@ -86,7 +98,7 @@ export default function App() {
           <div className="switch"><button className={mode === "solo" ? "chosen" : ""} onClick={() => setMode("solo")}><Bot size={15}/> Solo Chat</button><button className={mode === "council" ? "chosen" : ""} onClick={() => setMode("council")}><Users size={15}/> Agent Council</button></div>
           {mode === "solo" && <div className="modelPick"><label>MODEL</label><select value={model} onChange={e => setModel(e.target.value)}>{(models.length ? models : [{ id: selected?.model || "gpt-6-luna" }]).map(m => <option key={m.id} value={m.id}>{m.name || m.id}</option>)}</select></div>}
           <div className="ideas"><button onClick={() => setInput("Help me plan a new project from idea to launch.")}><Sparkles size={14}/> Plan a project</button><button onClick={() => setInput("Review this idea and identify its risks.")}><ShieldCheck size={14}/> Challenge an idea</button><button onClick={() => setInput("Help me design a web application architecture.")}><Code2 size={14}/> Design architecture</button></div>
-        </div> : <div className="messages">{messages.map((m, i) => <div key={i} className={"msg " + m.role}>{m.role === "assistant" && <div className="msgIcon"><Bot size={15}/></div>}<div><small>{m.role === "assistant" ? m.name : "You"}</small><article>{m.content}</article>{m.role === "assistant" && <button className="copyMessage" onClick={() => void copyMessage(m.content, i)} aria-label="Copy agent message">{copiedMessage === i ? <><Check size={13}/> Copied</> : <><Copy size={13}/> Copy</>}</button>}</div></div>)}{busy && <div className="thinking"><span/> <span/> <span/> Storm is thinking…</div>}<div ref={messagesEndRef}/></div>}
+        </div> : <div className="messages">{messages.map((m, i) => <div key={i} className={"msg " + m.role}>{m.role === "assistant" && <div className="msgIcon"><Bot size={15}/></div>}<div><small>{m.role === "assistant" ? m.name : "You"}</small><article>{m.content}</article>{m.role === "assistant" && <button className="copyMessage" onClick={() => void copyMessage(m.content, i)} aria-label="Copy agent message">{copiedMessage === i ? <><Check size={13}/> Copied</> : <><Copy size={13}/> Copy</>}</button>}{m.role === "assistant" && isHtmlDocument(m.content) && <button className="copyMessage" onClick={() => downloadHtml(m.content, i)}><FileDown size={13}/> Download HTML</button>}</div></div>)}{busy && <div className="thinking"><span/> <span/> <span/> Storm is thinking…</div>}<div ref={messagesEndRef}/></div>}
       </section>}
       {page === "chat" && <div className="composerWrap">{error && <div className="error">{error}</div>}{mode === "council" && <div className="hint"><Users size={13}/> Three agents respond independently, then the moderator synthesizes their views.</div>}
         <div className="composer"><textarea value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder={mode === "solo" ? "Message " + (selected?.name || "agent") + "…" : "Ask the council anything…"} rows={1}/><div className="composerBottom"><small>Enter to send · Shift + Enter for newline</small><div className="composerControls"><label className="controlSelect modelSelect" title="Choose AI model"><Bot size={13}/><select aria-label="Choose AI model" value={model} onChange={e => setModel(e.target.value)} disabled={busy || mode === "council"}>{(models.length ? models : [{ id: model || "deepseek-v4.1-flash-1017" }]).map(m => <option key={m.id} value={m.id}>{m.name || m.id}</option>)}</select><ChevronDown size={12}/></label><label className="controlSelect effortSelect" title="Reasoning effort"><Zap size={13}/><select aria-label="Reasoning effort" value={effort} onChange={e => setEffort(e.target.value as "low" | "medium" | "high")} disabled={busy}><option value="low">Fast</option><option value="medium">Balanced</option><option value="high">Deep</option></select><ChevronDown size={12}/></label><button className="sendButton" aria-label="Send message" disabled={busy || !input.trim()} onClick={() => void send()}><Send size={15}/></button></div></div></div><footer>Storm Agents can make mistakes. Verify important information.</footer>
