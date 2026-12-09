@@ -29,8 +29,10 @@ async function upstream(env: Env, path: string, init?: RequestInit) {
   const base = (env.FREEMODEL_BASE_URL || "https://freemodel.in/v1").replace(/\/+$/, "");
   return fetch(base + path, { ...init, headers: { Authorization: `Bearer ${env.FREEMODEL_API_KEY}`, "Content-Type": "application/json", ...(init?.headers || {}) } });
 }
-async function completion(env: Env, model: string, messages: Msg[]) {
-  const res = await upstream(env, "/chat/completions", { method: "POST", body: JSON.stringify({ model, messages, temperature: 0.7 }) });
+async function completion(env: Env, model: string, messages: Msg[], reasoningEffort?: "low" | "medium" | "high") {
+  const payload: Record<string, unknown> = { model, messages, temperature: 0.7 };
+  if (reasoningEffort) payload.reasoning_effort = reasoningEffort;
+  const res = await upstream(env, "/chat/completions", { method: "POST", body: JSON.stringify(payload) });
   const data = await res.json() as any;
   if (!res.ok) throw new Error(data?.error?.message || data?.message || `FreeModel returned HTTP ${res.status}`);
   const answer = data?.choices?.[0]?.message?.content;
@@ -235,12 +237,12 @@ export default {
         if (body.mode !== "council") {
           const agent = list.find(a => a.id === body.agentId) || list[0];
           if (!agent) return json({ error: "No agents configured." }, 500);
-          const result = await completion(env, body.model || agent.model || env.DEFAULT_MODEL, [{ role: "system", content: agent.system }, ...history, { role: "user", content: message }]);
+          const result = await completion(env, body.model || agent.model || env.DEFAULT_MODEL, [{ role: "system", content: agent.system }, ...history, { role: "user", content: message }], body.reasoningEffort);
           return json({ reply: result.answer, agentName: agent.name, usage: result.usage, agentUsage: [{ id: agent.id, name: agent.name, usage: result.usage }] });
         }
         const selected: Agent[] = list.slice(0, 3);
-        const replies = await Promise.all(selected.map(async a => { const result = await completion(env, a.model || env.DEFAULT_MODEL, [{ role: "system", content: a.system + " Give an independent perspective. Do not claim to have read other agents." }, { role: "user", content: message }]); return { agentId: a.id, agentName: a.name, content: result.answer, usage: result.usage }; }));
-        const summary = await completion(env, env.DEFAULT_MODEL, [{ role: "system", content: "You moderate Storm Agents Council. Synthesize the agents' views, note agreement and disagreement, and give a practical conclusion without inventing facts." }, { role: "user", content: "User request:\n" + message + "\n\nAgent responses:\n" + replies.map(r => "## " + r.agentName + "\n" + r.content).join("\n\n") }]);
+        const replies = await Promise.all(selected.map(async a => { const result = await completion(env, a.model || env.DEFAULT_MODEL, [{ role: "system", content: a.system + " Give an independent perspective. Do not claim to have read other agents." }, { role: "user", content: message }], body.reasoningEffort); return { agentId: a.id, agentName: a.name, content: result.answer, usage: result.usage }; }));
+        const summary = await completion(env, env.DEFAULT_MODEL, [{ role: "system", content: "You moderate Storm Agents Council. Synthesize the agents' views, note agreement and disagreement, and give a practical conclusion without inventing facts." }, { role: "user", content: "User request:\n" + message + "\n\nAgent responses:\n" + replies.map(r => "## " + r.agentName + "\n" + r.content).join("\n\n") }], body.reasoningEffort);
         const usage = [...replies.map(r => r.usage), summary.usage].reduce((sum, u) => ({ prompt_tokens: sum.prompt_tokens + u.prompt_tokens, completion_tokens: sum.completion_tokens + u.completion_tokens, total_tokens: sum.total_tokens + u.total_tokens }), { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 });
         return json({ replies, summary: summary.answer, usage, agentUsage: [...replies.map(r => ({ id: r.agentId, name: r.agentName, usage: r.usage })), { id: "moderator", name: "Storm Moderator", usage: summary.usage }] });
       } catch (e) { return json({ error: e instanceof Error ? e.message : "AI request failed." }, 502); }
