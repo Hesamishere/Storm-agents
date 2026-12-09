@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Activity, ArrowLeft, Bot, Check, ChevronDown, Code2, Copy, Menu, MessageSquare, Plus, Send, Settings2, ShieldCheck, Sparkles, Users, X, Zap } from "lucide-react";
+import { Activity, ArrowLeft, Check, ChevronDown, Copy, Menu, MessageSquare, Plus, Send, Users, X, Zap } from "lucide-react";
 type Agent = { id: string; name: string; model: string };
 type Message = { role: "user" | "assistant"; content: string; name?: string };
 type Model = { id: string; name?: string; context_length?: number };
@@ -13,7 +13,6 @@ const fallbackAgents: Agent[] = [
   { id: "creative", name: "Creative Agent", model: "claude-haiku-5.5" },
   { id: "critic", name: "Critical Agent", model: "grok-4.7" }
 ];
-const glyphs = [Bot, Sparkles, Code2, Zap, ShieldCheck];
 export default function App() {
   const [agents, setAgents] = useState<Agent[]>(fallbackAgents);
   const [models, setModels] = useState<Model[]>([]);
@@ -76,8 +75,6 @@ export default function App() {
       <button className={page === "usage" ? "nav active" : "nav"} onClick={() => { setPage("usage"); setMobile(false); }}><Activity size={16}/> Token usage</button>
       <button className={mode === "solo" ? "nav active" : "nav"} onClick={() => { setMode("solo"); setMobile(false); }}><MessageSquare size={16}/> Solo Chat</button>
       <button className={mode === "council" ? "nav active" : "nav"} onClick={() => { setMode("council"); setMobile(false); }}><Users size={16}/> Agent Council <i>BETA</i></button>
-      <div className="label agentLabel">YOUR AGENTS <Settings2 size={14}/></div>
-      {agents.map((a, i) => { const Icon = glyphs[i % glyphs.length]; return <button key={a.id} className={active === a.id ? "agent activeAgent" : "agent"} onClick={() => { setActive(a.id); setMode("solo"); setMobile(false); }}><span className={"agentGlyph g" + i}><Icon size={15}/></span>{a.name}<span className="dot"/></button>; })}
       <div className="sideBottom"><div className="apiCard"><b><Activity size={14}/> FreeModel API</b><p>Connected through secure Worker secret.</p><span>Credentials stay server-side</span></div><div className="profile"><div>S</div><b>Storm Workspace</b><ChevronDown size={14}/></div></div>
     </aside>
     <main>
