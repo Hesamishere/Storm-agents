@@ -210,3 +210,14 @@ footer{color:#856e57}
  .usageTitle h1{font-size:30px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+
+
+.codeBlock{margin:12px 0;border:1px solid #5b412e;border-radius:12px;overflow:hidden;background:#17110d;max-width:100%}
+.codeBlockTop{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;background:#2b1e15;border-bottom:1px solid #493426}
+.codeBlockTop>small{font-size:10px;letter-spacing:1px;color:#c5a27c;text-transform:uppercase}
+.codeCopy{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid #684a32;border-radius:7px;background:#38271b;color:#e8c9a4;font-size:11px;cursor:pointer}
+.codeCopy:hover{background:#523823;color:#fff0dc}
+.codeBlock pre{margin:0;padding:14px;overflow-x:auto;white-space:pre;tab-size:2}
+.codeBlock code{font:12px/1.65 'SFMono-Regular',Consolas,'Liberation Mono',monospace;color:#e8d8c6}
+.messageText{white-space:pre-wrap;overflow-wrap:anywhere}
+.msg article{min-width:0;overflow-wrap:anywhere}
