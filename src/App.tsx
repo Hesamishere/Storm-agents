@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Activity, ArrowLeft, Check, ChevronDown, Copy, Menu, MessageSquare, Plus, Send, Users, X, Zap } from "lucide-react";
+import { Activity, ArrowLeft, Bot, Check, ChevronDown, Code2, Copy, Menu, MessageSquare, Plus, Send, ShieldCheck, Sparkles, Users, X, Zap } from "lucide-react";
 type Agent = { id: string; name: string; model: string };
 type Message = { role: "user" | "assistant"; content: string; name?: string };
 type Model = { id: string; name?: string; context_length?: number };
