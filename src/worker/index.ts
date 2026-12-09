@@ -42,7 +42,16 @@ async function completion(env: Env, model: string, messages: Msg[], reasoningEff
   const payload: Record<string, unknown> = { model, messages, temperature: 0.7 };
   if (reasoningEffort && reasoningEffort !== "medium") payload.reasoning_effort = reasoningEffort;
   const res = await upstream(env, "/chat/completions", { method: "POST", body: JSON.stringify(payload) });
-  const data = await res.json() as any;
+  const raw = await res.text();
+  let data: any;
+  try { data = JSON.parse(raw); }
+  catch {
+    if (!res.ok) throw new Error(`FreeModel returned HTTP ${res.status}: ${raw.replace(/\\s+/g, " ").slice(0, 300)}`);
+    const contentType = res.headers.get("content-type") || "";
+    const looksLikeHtml = /text\\/html/i.test(contentType) || /^\\s*<!doctype\\s+html|^\\s*<html[\\s>]/i.test(raw);
+    if (!looksLikeHtml) throw new Error(`FreeModel returned a non-JSON response (HTTP ${res.status}). ${raw.replace(/\\s+/g, " ").slice(0, 220)}`);
+    return { answer: raw, usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 } };
+  }
   if (!res.ok) throw new Error(data?.error?.message || data?.message || `FreeModel returned HTTP ${res.status}`);
   const answer = data?.choices?.[0]?.message?.content;
   if (typeof answer !== "string") throw new Error("Unexpected response from FreeModel.");
