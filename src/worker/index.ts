@@ -29,6 +29,15 @@ async function upstream(env: Env, path: string, init?: RequestInit) {
   const base = (env.FREEMODEL_BASE_URL || "https://freemodel.in/v1").replace(/\/+$/, "");
   return fetch(base + path, { ...init, headers: { Authorization: `Bearer ${env.FREEMODEL_API_KEY}`, "Content-Type": "application/json", ...(init?.headers || {}) } });
 }
+async function readUpstreamJson(res: Response, service: string): Promise<any> {
+  const raw = await res.text();
+  try { return JSON.parse(raw); }
+  catch {
+    const contentType = res.headers.get("content-type") || "unknown content type";
+    const preview = raw.replace(/\\s+/g, " ").slice(0, 220);
+    throw new Error(`${service} returned a non-JSON response (HTTP ${res.status}, ${contentType}). ${preview || "The response body was empty."}`);
+  }
+}
 async function completion(env: Env, model: string, messages: Msg[], reasoningEffort?: "low" | "medium" | "high") {
   const payload: Record<string, unknown> = { model, messages, temperature: 0.7 };
   if (reasoningEffort && reasoningEffort !== "medium") payload.reasoning_effort = reasoningEffort;
