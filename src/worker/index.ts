@@ -31,7 +31,7 @@ async function upstream(env: Env, path: string, init?: RequestInit) {
 }
 async function completion(env: Env, model: string, messages: Msg[], reasoningEffort?: "low" | "medium" | "high") {
   const payload: Record<string, unknown> = { model, messages, temperature: 0.7 };
-  if (reasoningEffort) payload.reasoning_effort = reasoningEffort;
+  if (reasoningEffort && reasoningEffort !== "medium") payload.reasoning_effort = reasoningEffort;
   const res = await upstream(env, "/chat/completions", { method: "POST", body: JSON.stringify(payload) });
   const data = await res.json() as any;
   if (!res.ok) throw new Error(data?.error?.message || data?.message || `FreeModel returned HTTP ${res.status}`);
