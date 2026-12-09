@@ -24,6 +24,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [model, setModel] = useState("");
+  const [effort, setEffort] = useState<"low" | "medium" | "high">("medium");
   const [mobile, setMobile] = useState(false);
   const [copiedMessage, setCopiedMessage] = useState<number | null>(null);
   const [usage, setUsage] = useState<Usage>(() => { try { const v = JSON.parse(localStorage.getItem("storm-usage") || "{}"); return { prompt_tokens: v.prompt_tokens || 0, completion_tokens: v.completion_tokens || 0, total_tokens: v.total_tokens || 0 }; } catch { return { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }; } });
@@ -56,7 +57,7 @@ export default function App() {
     const id = chatId || (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : String(Date.now())); setChatId(id);
     setInput(""); setError(""); setMessages(old => [...old, { role: "user", content: text }]); setBusy(true);
     try {
-      const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode, agentId: active, model: mode === "solo" ? model : undefined, message: text, history: messages.slice(-12).map(m => ({ role: m.role, content: m.content })) }) });
+      const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode, agentId: active, model: mode === "solo" ? model : undefined, reasoningEffort: effort, message: text, history: messages.slice(-12).map(m => ({ role: m.role, content: m.content })) }) });
       const data = await res.json(); if (!res.ok) throw new Error(data.error || "Request failed");
       if (data.usage) setUsage(old => ({ prompt_tokens: old.prompt_tokens + data.usage.prompt_tokens, completion_tokens: old.completion_tokens + data.usage.completion_tokens, total_tokens: old.total_tokens + data.usage.total_tokens }));
       const usageRows = data.agentUsage || [{ id: active, name: selected?.name || active, usage: data.usage }];
@@ -92,7 +93,7 @@ export default function App() {
         </div> : <div className="messages">{messages.map((m, i) => <div key={i} className={"msg " + m.role}>{m.role === "assistant" && <div className="msgIcon"><Bot size={15}/></div>}<div><small>{m.role === "assistant" ? m.name : "You"}</small><article>{m.content}</article>{m.role === "assistant" && <button className="copyMessage" onClick={() => void copyMessage(m.content, i)} aria-label="Copy agent message">{copiedMessage === i ? <><Check size={13}/> Copied</> : <><Copy size={13}/> Copy</>}</button>}</div></div>)}{busy && <div className="thinking"><span/> <span/> <span/> Storm is thinking…</div>}<div ref={messagesEndRef}/></div>}
       </section>}
       {page === "chat" && <div className="composerWrap">{error && <div className="error">{error}</div>}{mode === "council" && <div className="hint"><Users size={13}/> Three agents respond independently, then the moderator synthesizes their views.</div>}
-        <div className="composer"><textarea value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder={mode === "solo" ? "Message " + (selected?.name || "agent") + "…" : "Ask the council anything…"} rows={1}/><div><small>Enter to send · Shift + Enter for newline</small><button disabled={busy || !input.trim()} onClick={() => void send()}><Send size={15}/></button></div></div><footer>Storm Agents can make mistakes. Verify important information.</footer>
+        <div className="composer"><textarea value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder={mode === "solo" ? "Message " + (selected?.name || "agent") + "…" : "Ask the council anything…"} rows={1}/><div className="composerBottom"><small>Enter to send · Shift + Enter for newline</small><div className="composerControls"><label className="controlSelect agentSelect" title="Choose agent"><Bot size={13}/><select aria-label="Choose agent" value={active} onChange={e => setActive(e.target.value)} disabled={busy || mode === "council"}>{agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select><ChevronDown size={12}/></label><label className="controlSelect effortSelect" title="Reasoning effort"><Zap size={13}/><select aria-label="Reasoning effort" value={effort} onChange={e => setEffort(e.target.value as "low" | "medium" | "high")} disabled={busy}><option value="low">Fast</option><option value="medium">Balanced</option><option value="high">Deep</option></select><ChevronDown size={12}/></label><button className="sendButton" aria-label="Send message" disabled={busy || !input.trim()} onClick={() => void send()}><Send size={15}/></button></div></div></div><footer>Storm Agents can make mistakes. Verify important information.</footer>
       </div>}
     </main>
   </div>;
