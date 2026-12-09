@@ -46,10 +46,10 @@ async function completion(env: Env, model: string, messages: Msg[], reasoningEff
   let data: any;
   try { data = JSON.parse(raw); }
   catch {
-    if (!res.ok) throw new Error(`FreeModel returned HTTP ${res.status}: ${raw.replace(/\\s+/g, " ").slice(0, 300)}`);
+    if (!res.ok) throw new Error(`FreeModel returned HTTP ${res.status}: ${raw.replace(/\s+/g, " ").slice(0, 300)}`);
     const contentType = res.headers.get("content-type") || "";
-    const looksLikeHtml = /text\\/html/i.test(contentType) || /^\\s*<!doctype\\s+html|^\\s*<html[\\s>]/i.test(raw);
-    if (!looksLikeHtml) throw new Error(`FreeModel returned a non-JSON response (HTTP ${res.status}). ${raw.replace(/\\s+/g, " ").slice(0, 220)}`);
+    const looksLikeHtml = /text\/html/i.test(contentType) || /^\s*<!doctype\s+html|^\s*<html[\s>]/i.test(raw);
+    if (!looksLikeHtml) throw new Error(`FreeModel returned a non-JSON response (HTTP ${res.status}). ${raw.replace(/\s+/g, " ").slice(0, 220)}`);
     return { answer: raw, usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 } };
   }
   if (!res.ok) throw new Error(data?.error?.message || data?.message || `FreeModel returned HTTP ${res.status}`);
