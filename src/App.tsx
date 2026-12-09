@@ -7,9 +7,9 @@ type Usage = { prompt_tokens: number; completion_tokens: number; total_tokens: n
 type AgentUsage = Usage & { name: string };
 type SavedChat = { id: string; title: string; messages: Message[]; agentId: string; mode: "solo" | "council"; updatedAt: number };
 const fallbackAgents: Agent[] = [
-  { id: "general", name: "General Agent", model: "gpt-6-luna" },
+  { id: "general", name: "General Agent", model: "deepseek-v4.1-flash-1017" },
   { id: "research", name: "Research Agent", model: "deepseek-v4.1-flash-1017" },
-  { id: "coding", name: "Coding Agent", model: "gpt-6-luna" },
+  { id: "coding", name: "Coding Agent", model: "deepseek-v4.1-flash-1017" },
   { id: "creative", name: "Creative Agent", model: "claude-haiku-5.5" },
   { id: "critic", name: "Critical Agent", model: "grok-4.7" }
 ];
